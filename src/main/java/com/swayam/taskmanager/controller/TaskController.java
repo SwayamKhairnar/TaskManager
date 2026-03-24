@@ -1,12 +1,13 @@
 package com.swayam.taskmanager.controller;
 
-import com.swayam.taskmanager.entity.Task;
+import com.swayam.taskmanager.dto.TaskRequestDto;
+import com.swayam.taskmanager.dto.TaskResponseDto;
 import com.swayam.taskmanager.services.TaskService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/tasks")
@@ -19,24 +20,32 @@ public class TaskController {
     }
 
     @GetMapping
-    public ResponseEntity<List<Task>> getTasks(){
+    public ResponseEntity<List<TaskResponseDto>> getTasks(){
         return ResponseEntity.ok(taskService.getTasks());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Task> getTask(@PathVariable Integer id){
-        return ResponseEntity.ok(taskService.getTask(id).orElse(null));
+    public ResponseEntity<TaskResponseDto> getTask(@PathVariable Integer id){
+        return ResponseEntity.ok(taskService.getTask(id));
     }
 
     @PostMapping
-    public ResponseEntity<Task> createTask(@RequestBody Task task){
-        return ResponseEntity.ok(taskService.createTask(task));
+    public ResponseEntity<TaskResponseDto> createTask(
+            @Valid @RequestBody TaskRequestDto dto){
+        return ResponseEntity.ok(taskService.createTask(dto));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Task> editTask(@PathVariable Integer id,
-                                         @RequestBody Task task){
-        task.setId(id);
-        return ResponseEntity.ok(taskService.editTask(task));
+    public ResponseEntity<TaskResponseDto> editTask(
+            @PathVariable Integer id,
+            @Valid @RequestBody TaskRequestDto dto){
+        return ResponseEntity.ok(taskService.editTask(id, dto));
+    }
+
+    @DeleteMapping("/{id}")
+    public  ResponseEntity<Void> deleteTask(
+            @PathVariable Integer id){
+        taskService.deleteTask(id);
+        return ResponseEntity.noContent().build();
     }
 }

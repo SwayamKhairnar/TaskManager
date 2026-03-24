@@ -1,8 +1,7 @@
 package com.swayam.taskmanager.controller;
 
-
-import com.swayam.taskmanager.entity.Task;
-import com.swayam.taskmanager.entity.User;
+import com.swayam.taskmanager.dto.UserRequestDto;
+import com.swayam.taskmanager.dto.UserResponseDto;
 import com.swayam.taskmanager.services.UserService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -17,29 +16,23 @@ public class UserController {
     private final UserService userService;
 
     public UserController(UserService userService){
-        this.userService=userService;
+        this.userService = userService;
     }
 
     @PostMapping
-    public ResponseEntity<?> createUser(@Valid @RequestBody User user){
-        try {
-            return ResponseEntity.ok(userService.createUser(user));
-        } catch (RuntimeException e){
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+    public ResponseEntity<UserResponseDto> createUser(
+            @Valid @RequestBody UserRequestDto dto) {
+
+        return ResponseEntity.ok(userService.createUser(dto));
     }
 
     @GetMapping
-    public ResponseEntity<List<User>>getAllUsers(){
+    public ResponseEntity<List<UserResponseDto>> getAllUsers(){
         return ResponseEntity.ok(userService.getAllUsers());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<?extends Object>getUser(@PathVariable Integer id){
-        try {
-            return ResponseEntity.ok(userService.getUser(id));
-        }catch (RuntimeException e){
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+    public ResponseEntity<UserResponseDto> getUser(@PathVariable Integer id){
+        return ResponseEntity.ok(userService.getUser(id));
     }
 }
