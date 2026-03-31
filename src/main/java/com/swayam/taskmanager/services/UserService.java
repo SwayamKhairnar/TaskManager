@@ -5,6 +5,7 @@ import com.swayam.taskmanager.dto.UserResponseDto;
 import com.swayam.taskmanager.entity.User;
 import com.swayam.taskmanager.exception.ResourceNotFoundException;
 import com.swayam.taskmanager.repository.UserRepo;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -14,9 +15,10 @@ import java.util.stream.Collectors;
 public class UserService {
 
     private final UserRepo userRepo;
-
-    public UserService(UserRepo userRepo){
+    private final PasswordEncoder passwordEncoder;
+    public UserService(UserRepo userRepo,PasswordEncoder passwordEncoder){
         this.userRepo = userRepo;
+        this.passwordEncoder=passwordEncoder;
     }
 
     //  CREATE
@@ -50,7 +52,7 @@ public class UserService {
                 .userName(dto.getUserName())
                 .email(dto.getEmail())
                 .role(User.Role.USER)
-                .password(dto.getPassword())
+                .password(passwordEncoder.encode(dto.getPassword()))
                 .build();
     }
 

@@ -1,17 +1,18 @@
 package com.swayam.taskmanager.services;
 
+import com.swayam.taskmanager.dto.PageResponse;
 import com.swayam.taskmanager.dto.TaskRequestDto;
 import com.swayam.taskmanager.dto.TaskResponseDto;
 import com.swayam.taskmanager.entity.Task;
+import com.swayam.taskmanager.entity.Task.Status;
 import com.swayam.taskmanager.entity.User;
 import com.swayam.taskmanager.exception.ResourceNotFoundException;
 import com.swayam.taskmanager.repository.TaskRepo;
 import com.swayam.taskmanager.repository.UserRepo;
-import org.springframework.stereotype.Service;
 
-import java.util.List;
-import java.util.Optional;
-import java.util.stream.Collectors;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
 
 @Service
 public class TaskService {
@@ -33,15 +34,32 @@ public class TaskService {
         return toResponseDTO(savedTask);
     }
 
-    //  GET ALL
-    public List<TaskResponseDto> getTasks() {
-        return tskRepo.findAll()
-                .stream()
-                .map(this::toResponseDTO)
-                .collect(Collectors.toList());
+    // GET ALL (Pagination + Filtering)
+    public PageResponse<TaskResponseDto> getTasks(Status status, Integer userId, Pageable pageable) {
+
+        Page<Task> tasks;
+
+        if (status != null && userId != null) {
+            tasks = tskRepo.findByStatusAndUserId(status, userId, pageable);
+        } else if (status != null) {
+            tasks = tskRepo.findByStatus(status, pageable);
+        } else if (userId != null) {
+            tasks = tskRepo.findByUserId(userId, pageable);
+        } else {
+            tasks = tskRepo.findAll(pageable);
+        }
+
+        return new PageResponse<>(
+                tasks.getContent().stream().map(this::toResponseDTO).toList(),
+                tasks.getNumber(),
+                tasks.getSize(),
+                tasks.getTotalElements(),
+                tasks.getTotalPages(),
+                tasks.isLast()
+        );
     }
 
-    //  GET BY ID
+    // GET BY ID
     public TaskResponseDto getTask(Integer id) {
         Task task = tskRepo.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Task not found"));
@@ -49,7 +67,7 @@ public class TaskService {
         return toResponseDTO(task);
     }
 
-    //  UPDATE
+    // UPDATE
     public TaskResponseDto editTask(Integer id, TaskRequestDto dto) {
 
         Task existingTask = tskRepo.findById(id)
@@ -58,7 +76,6 @@ public class TaskService {
         User user = userRepo.findById(dto.getUserId())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
-        // update fields safely
         existingTask.setTitle(dto.getTitle());
         existingTask.setDescription(dto.getDescription());
         existingTask.setUser(user);
@@ -68,6 +85,7 @@ public class TaskService {
         return toResponseDTO(updatedTask);
     }
 
+    // DELETE
     public void deleteTask(Integer id) {
 
         Task task = tskRepo.findById(id)
@@ -77,6 +95,7 @@ public class TaskService {
     }
 
     // MAPPING
+
     private Task toEntity(TaskRequestDto dto) {
 
         User user = userRepo.findById(dto.getUserId())
@@ -86,7 +105,7 @@ public class TaskService {
                 .title(dto.getTitle())
                 .description(dto.getDescription())
                 .user(user)
-                .status(Task.Status.PENDING)
+                .status(Status.PENDING)
                 .build();
     }
 

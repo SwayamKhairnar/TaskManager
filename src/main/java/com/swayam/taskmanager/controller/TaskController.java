@@ -1,14 +1,18 @@
 package com.swayam.taskmanager.controller;
 
+import com.swayam.taskmanager.dto.PageResponse;
 import com.swayam.taskmanager.dto.TaskRequestDto;
 import com.swayam.taskmanager.dto.TaskResponseDto;
+import com.swayam.taskmanager.entity.Task;
 import com.swayam.taskmanager.services.TaskService;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-
+@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/tasks")
 public class TaskController {
@@ -20,8 +24,12 @@ public class TaskController {
     }
 
     @GetMapping
-    public ResponseEntity<List<TaskResponseDto>> getTasks(){
-        return ResponseEntity.ok(taskService.getTasks());
+    public ResponseEntity<PageResponse<TaskResponseDto>> getTasks(
+            @RequestParam(required = false) Task.Status status,
+            @RequestParam(required = false) Integer userId,
+            Pageable pageable) {
+
+        return ResponseEntity.ok(taskService.getTasks(status, userId, pageable));
     }
 
     @GetMapping("/{id}")
