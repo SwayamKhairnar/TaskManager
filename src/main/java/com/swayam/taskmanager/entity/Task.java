@@ -7,6 +7,8 @@ import jakarta.validation.constraints.NotBlank;
 import lombok.*;
 
 import java.time.LocalDateTime;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.Where;
 
 @Entity
 @Data
@@ -14,6 +16,8 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Builder
 @Table(name = "tasks")
+@SQLDelete(sql = "UPDATE tasks SET deleted = true, deleted_at = NOW() WHERE id=?")
+@Where(clause = "deleted = false")
 public class Task {
 
     @Id
@@ -38,6 +42,11 @@ public class Task {
     @JoinColumn(name = "user_id", nullable = false)
     @JsonIgnoreProperties("tasks")
     private User user;
+
+    @Column(nullable = false)
+    private boolean deleted = false;
+
+    private LocalDateTime deletedAt;
 
     public enum Status {
         PENDING,

@@ -12,7 +12,11 @@ import com.swayam.taskmanager.repository.UserRepo;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+
+import java.nio.file.AccessDeniedException;
 
 @Service
 public class TaskService {
@@ -25,19 +29,39 @@ public class TaskService {
         this.userRepo = userRepo;
     }
 
+    private User getAuthenticatedUser() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String username = authentication.getName();
+        User user = userRepo.findByUserName(username);
+        if (user == null) {
+            throw new ResourceNotFoundException("Authenticated user not found in database");
+        }
+        return user;
+    }
+
     // CREATE
     public TaskResponseDto createTask(TaskRequestDto dto) {
-
-        Task task = toEntity(dto);
+        User currentUser = getAuthenticatedUser();
+        Task task = Task.builder()
+                .title(dto.getTitle())
+                .description(dto.getDescription())
+                .user(currentUser)
+                .status(Status.PENDING)
+                .build();
+        
         Task savedTask = tskRepo.save(task);
-
         return toResponseDTO(savedTask);
     }
 
     // GET ALL (Pagination + Filtering)
     public PageResponse<TaskResponseDto> getTasks(Status status, Integer userId, Pageable pageable) {
-
+        User currentUser = getAuthenticatedUser();
         Page<Task> tasks;
+
+        // If the user is NOT an ADMIN, they can ONLY see their own tasks
+        if (currentUser.getRole() != User.Role.ADMIN) {
+            userId = currentUser.getId();
+        }
 
         if (status != null && userId != null) {
             tasks = tskRepo.findByStatusAndUserId(status, userId, pageable);
@@ -61,53 +85,52 @@ public class TaskService {
 
     // GET BY ID
     public TaskResponseDto getTask(Integer id) {
+        User currentUser = getAuthenticatedUser();
         Task task = tskRepo.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Task not found"));
+
+        // Ownership Check
+        if (currentUser.getRole() != User.Role.ADMIN && !task.getUser().getId().equals(currentUser.getId())) {
+            throw new ResourceNotFoundException("Task not found");
+        }
 
         return toResponseDTO(task);
     }
 
     // UPDATE
     public TaskResponseDto editTask(Integer id, TaskRequestDto dto) {
-
+        User currentUser = getAuthenticatedUser();
         Task existingTask = tskRepo.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Task not found"));
 
-        User user = userRepo.findById(dto.getUserId())
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        // Ownership Check: Current User must be owner OR an ADMIN
+        if (currentUser.getRole() != User.Role.ADMIN && !existingTask.getUser().getId().equals(currentUser.getId())) {
+             throw new ResourceNotFoundException("Task not found"); // Hidden for security (pretend it doesn't exist)
+        }
 
         existingTask.setTitle(dto.getTitle());
         existingTask.setDescription(dto.getDescription());
-        existingTask.setUser(user);
+        // Note: We no longer allow changing the owner (user) via DTO for security reasons
 
         Task updatedTask = tskRepo.save(existingTask);
-
         return toResponseDTO(updatedTask);
     }
 
     // DELETE
     public void deleteTask(Integer id) {
-
+        User currentUser = getAuthenticatedUser();
         Task task = tskRepo.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Task not found"));
+
+        // Ownership Check
+        if (currentUser.getRole() != User.Role.ADMIN && !task.getUser().getId().equals(currentUser.getId())) {
+            throw new ResourceNotFoundException("Task not found");
+        }
 
         tskRepo.delete(task);
     }
 
     // MAPPING
-
-    private Task toEntity(TaskRequestDto dto) {
-
-        User user = userRepo.findById(dto.getUserId())
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
-
-        return Task.builder()
-                .title(dto.getTitle())
-                .description(dto.getDescription())
-                .user(user)
-                .status(Status.PENDING)
-                .build();
-    }
 
     private TaskResponseDto toResponseDTO(Task task) {
 

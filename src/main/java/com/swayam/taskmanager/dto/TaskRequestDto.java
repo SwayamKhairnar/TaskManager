@@ -14,7 +14,4 @@ public class TaskRequestDto {
     private String title;
 
     private String description;
-
-    @NotNull(message = "User ID is required")
-    private Integer userId;
 }

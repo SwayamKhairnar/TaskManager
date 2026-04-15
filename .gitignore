@@ -31,3 +31,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Frontend (Temporary ignore for backend-only push)
+frontend/
