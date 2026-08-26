@@ -32,5 +32,17 @@ build/
 ### VS Code ###
 .vscode/
 
-# Frontend (Temporary ignore for backend-only push)
-frontend/
+### Node & Frontend ###
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+*.local
+
+### Environment & Secrets ###
+.env
+.env.*.local
+*.log
+
+### OS Files ###
+.DS_Store
+Thumbs.db

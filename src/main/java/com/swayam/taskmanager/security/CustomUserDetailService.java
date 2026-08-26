@@ -20,18 +20,22 @@ public class CustomUserDetailService implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String username) {
-
-        User user = userRepo.findByUserName(username.toLowerCase());
+        User user = userRepo.findByUserName(username);
+        if (user == null) {
+            user = userRepo.findByEmail(username).orElse(null);
+        }
 
         if (user == null) {
-            throw new UsernameNotFoundException("User not found");
+            throw new UsernameNotFoundException("User not found with username or email: " + username);
         }
+
+        String roleName = user.getRole() != null ? user.getRole().name() : "USER";
 
         return org.springframework.security.core.userdetails.User
                 .builder()
                 .username(user.getUserName())
                 .password(user.getPassword())
-                .authorities("USER")
+                .authorities("ROLE_" + roleName)
                 .build();
     }
 }

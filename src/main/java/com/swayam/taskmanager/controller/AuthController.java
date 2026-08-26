@@ -3,18 +3,25 @@ package com.swayam.taskmanager.controller;
 import com.swayam.taskmanager.dto.AuthRequest;
 import com.swayam.taskmanager.dto.AuthResponse;
 import com.swayam.taskmanager.entity.User;
+import com.swayam.taskmanager.exception.BadRequestException;
+import com.swayam.taskmanager.exception.DuplicateResourceException;
 import com.swayam.taskmanager.exception.ResourceNotFoundException;
 import com.swayam.taskmanager.repository.UserRepo;
 import com.swayam.taskmanager.security.JwtUtil;
-import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
-
-@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/auth")
+@Tag(name = "Authentication", description = "Endpoints for user registration, login, and profile retrieval")
 public class AuthController {
 
     private final UserRepo userRepo;
@@ -29,46 +36,95 @@ public class AuthController {
 
     // ================= REGISTER =================
     @PostMapping("/register")
-    public ResponseEntity<AuthResponse> register(@RequestBody AuthRequest request) {
+    @Operation(summary = "Register a new user", description = "Creates a new user account and returns a JWT token along with user details")
+    public ResponseEntity<AuthResponse> register(@Valid @RequestBody AuthRequest request) {
 
-        // Basic validation
-        if (request.getEmail() == null || request.getPassword() == null) {
-            throw new RuntimeException("Email and Password are required");
+        if (request.getUserName() == null || request.getUserName().trim().isEmpty()) {
+            throw new BadRequestException("Username is required");
         }
 
-        // Check duplicate user
-        if (userRepo.findByEmail(request.getEmail()).isPresent()) {
-            throw new RuntimeException("Email already registered");
+        if (userRepo.existsByEmail(request.getEmail().trim().toLowerCase())) {
+            throw new DuplicateResourceException("Email is already registered");
+        }
+
+        if (userRepo.existsByUserName(request.getUserName().trim())) {
+            throw new DuplicateResourceException("Username is already taken");
         }
 
         User user = new User();
-        user.setUserName(request.getUserName());
-        user.setEmail(request.getEmail());
+        user.setUserName(request.getUserName().trim());
+        user.setEmail(request.getEmail().trim().toLowerCase());
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setRole(User.Role.USER);
 
-        userRepo.save(user);
+        User savedUser = userRepo.save(user);
 
-        return ResponseEntity.ok(new AuthResponse("User Registered Successfully!"));
+        String token = jwtUtil.generateToken(savedUser.getUserName());
+
+        AuthResponse response = new AuthResponse(
+                token,
+                "User registered successfully!",
+                savedUser.getId(),
+                savedUser.getUserName(),
+                savedUser.getEmail(),
+                savedUser.getRole().name()
+        );
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     // ================= LOGIN =================
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(@RequestBody AuthRequest request) {
+    @Operation(summary = "Authenticate user", description = "Validates user credentials and returns a JWT token along with user details")
+    public ResponseEntity<AuthResponse> login(@Valid @RequestBody AuthRequest request) {
 
-        if (request.getEmail() == null || request.getPassword() == null) {
-            throw new RuntimeException("Email and Password are required");
-        }
-
-        User user = userRepo.findByEmail(request.getEmail())
-                .orElseThrow(() -> new ResourceNotFoundException("User not found!"));
+        String email = request.getEmail() != null ? request.getEmail().trim().toLowerCase() : "";
+        User user = userRepo.findByEmail(email)
+                .orElseThrow(() -> new BadCredentialsException("Invalid email or password"));
 
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            throw new ResourceNotFoundException("Invalid Credentials!");
+            throw new BadCredentialsException("Invalid email or password");
         }
 
         String token = jwtUtil.generateToken(user.getUserName());
 
-        return ResponseEntity.ok(new AuthResponse(token));
+        AuthResponse response = new AuthResponse(
+                token,
+                "Login successful!",
+                user.getId(),
+                user.getUserName(),
+                user.getEmail(),
+                user.getRole().name()
+        );
+
+        return ResponseEntity.ok(response);
+    }
+
+    // ================= GET CURRENT USER =================
+    @GetMapping("/me")
+    @Operation(summary = "Get current authenticated user", description = "Retrieves information about the currently logged in user")
+    public ResponseEntity<AuthResponse> getCurrentUser() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new BadCredentialsException("User is not authenticated");
+        }
+
+        String username = authentication.getName();
+        User user = userRepo.findByUserName(username);
+        if (user == null) {
+            user = userRepo.findByEmail(username)
+                    .orElseThrow(() -> new ResourceNotFoundException("Authenticated user not found"));
+        }
+
+        AuthResponse response = new AuthResponse(
+                null,
+                "User profile retrieved successfully",
+                user.getId(),
+                user.getUserName(),
+                user.getEmail(),
+                user.getRole().name()
+        );
+
+        return ResponseEntity.ok(response);
     }
 }

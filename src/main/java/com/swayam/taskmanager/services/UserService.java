@@ -61,6 +61,8 @@ public class UserService {
                 .id(user.getId())
                 .userName(user.getUserName())
                 .email(user.getEmail())
+                .role(user.getRole())
+                .createdAt(user.getCreatedAt())
                 .build();
     }
 }

@@ -50,35 +50,24 @@ public class JwtFilter extends OncePerRequestFilter {
             if (token != null) {
                 username = jwtUtil.extractUsername(token);
             }
-        } catch (io.jsonwebtoken.ExpiredJwtException e) {
-            System.out.println("JWT expired: " + e.getMessage());
-
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            response.getWriter().write("Token expired. Please login again.");
-            return;
         } catch (Exception e) {
-            System.out.println("JWT error: " + e.getMessage());
+            // Invalid or expired token will simply leave authentication null,
+            // resulting in 401 Unauthorized from Spring Security
         }
 
-        System.out.println("TOKEN: " + token);
-        System.out.println("USERNAME FROM TOKEN: " + username);
-
         if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-
-            UserDetails userDetails = userDetailsService.loadUserByUsername(username);
-
-            System.out.println("USERNAME FROM DB: " + userDetails.getUsername());
-
-            if (jwtUtil.validateToken(token, userDetails.getUsername())) {
-
-                UsernamePasswordAuthenticationToken authToken =
-                        new UsernamePasswordAuthenticationToken(
-                                userDetails,
-                                null,
-                                userDetails.getAuthorities()
-                        );
-
-                SecurityContextHolder.getContext().setAuthentication(authToken);
+            try {
+                UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+                if (jwtUtil.validateToken(token, userDetails.getUsername())) {
+                    UsernamePasswordAuthenticationToken authToken =
+                            new UsernamePasswordAuthenticationToken(
+                                    userDetails,
+                                    null,
+                                    userDetails.getAuthorities()
+                            );
+                    SecurityContextHolder.getContext().setAuthentication(authToken);
+                }
+            } catch (Exception ignored) {
             }
         }
 
